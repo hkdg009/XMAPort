@@ -570,6 +570,24 @@ def _aria2_cmd(url, out_dir):
 
 
 def _download_worker(url, out_dir, name, state):
+       # --- 新增：本地文件直通 ---
+    if os.path.isfile(url):
+        import shutil
+        os.makedirs(out_dir, exist_ok=True)
+        dst = os.path.join(out_dir, os.path.basename(url))
+        try:
+            shutil.copy2(url, dst)
+            state["status"] = "done"
+            state["rc"] = 0
+            log_write("Local file copied: {} -> {}".format(url, dst))
+            return          # ← 只在这个 if 块里 return
+        except Exception as e:
+            state["status"] = "failed"
+            state["rc"] = 1
+            state["error"] = str(e)
+            log_write("Local copy failed: {}".format(e))
+            return
+    # --- 新增结束 ---
     # 单包下载线程：整体重试，进度实时写入 state，不直接打印（避免打乱进度条）。
     # retry=0 视为只下载一次（不重试），保证至少尝试 1 次。
     total = max(RETRY, 1)
